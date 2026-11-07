@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>พยาบาลนักสืบ — บทที่ 2: วินิจฉัยชุมชน</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a1a;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:'Courier New',monospace;overflow:hidden}
+#gameWrap{position:relative;width:100%;max-width:960px}
+#hud{background:#1a1a2e;border-bottom:3px solid #e8b04b;padding:6px 16px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#e8b04b;letter-spacing:1px}
+#hud .world{font-size:11px;color:#aaa}
+#hud .score-label{font-size:10px;color:#aaa;display:block}
+#hud .score-val{font-size:16px;font-weight:bold}
+#hud .lives{color:#ff6b6b}
+canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
+#overlay{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(10,10,26,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e8b04b;text-align:center;z-index:50;padding:20px}
+#overlay h1{font-size:22px;margin-bottom:8px;text-shadow:2px 2px #c0392b;letter-spacing:2px}
+#overlay p{font-size:13px;color:#ccc;max-width:500px;line-height:1.7;margin-bottom:16px}
+#overlay .btn{background:#e8b04b;color:#0a0a1a;border:none;padding:10px 24px;font-family:inherit;font-size:14px;cursor:pointer;letter-spacing:1px;margin:4px}
+#overlay .btn:hover{background:#f0c060}
+#popup{position:absolute;left:50%;transform:translateX(-50%);width:min(520px,92%);background:#1a1a2e;border:3px solid #e8b04b;color:#e8e8e8;font-family:'Courier New',monospace;padding:0;z-index:40;display:none;top:60px}
+#popup .ptitle{background:#e8b04b;color:#0a0a1a;padding:8px 14px;font-size:14px;font-weight:bold;letter-spacing:1px;display:flex;justify-content:space-between;align-items:center}
+#popup .ptitle span{cursor:pointer;font-size:18px}
+#popup .pbody{padding:14px;font-size:12px;line-height:1.75;max-height:260px;overflow-y:auto}
+#popup .pbody h3{color:#e8b04b;margin-bottom:6px;font-size:13px}
+#popup .pbody .stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #2a2a4e}
+#popup .pbody .stat .label{color:#aaa}
+#popup .pbody .stat .val{color:#5de0a0;font-weight:bold}
+#popup .pbody .formula{background:#0a0a1a;border-left:3px solid #e8b04b;padding:8px 10px;margin:8px 0;font-size:11px;color:#f0c060}
+#popup .pbody .badge{display:inline-block;padding:3px 8px;border-radius:2px;font-size:11px;margin:2px}
+#popup .pbody .badge.red{background:#c0392b;color:#fff}
+#popup .pbody .badge.yellow{background:#e8b04b;color:#000}
+#popup .pbody .badge.green{background:#27ae60;color:#fff}
+#popup .pbody .badge.blue{background:#2980b9;color:#fff}
+#popup .pbody .bar-wrap{margin:6px 0}
+#popup .pbody .bar-label{font-size:11px;color:#aaa;margin-bottom:2px}
+#popup .pbody .bar-track{background:#0a0a1a;height:14px;border:1px solid #333;position:relative}
+#popup .pbody .bar-fill{height:100%;transition:width .4s;display:flex;align-items:center;padding-left:4px;font-size:10px;color:#000;font-weight:bold}
+#controls-hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:#555;font-size:10px;letter-spacing:1px;pointer-events:none}
+#mobileCtrl{display:none;position:absolute;bottom:0;left:0;width:100%;justify-content:space-between;padding:8px;z-index:30}
+#mobileCtrl button{background:rgba(232,176,75,0.3);border:2px solid #e8b04b;color:#e8b04b;font-size:20px;padding:12px 20px;border-radius:4px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+@media(max-width:600px){#mobileCtrl{display:flex}}
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <div id="hud">
+    <div>
+      <div class="world" id="worldLabel">WORLD 2-1</div>
+      <div style="font-size:15px;letter-spacing:2px" id="zoneLabel">ผจญภัยชุมชน บทที่ 2</div>
+    </div>
+    <div style="text-align:center">
+      <span class="score-label">SCORE</span>
+      <span class="score-val" id="scoreEl">000000</span>
+    </div>
+    <div>
+      <span class="lives">♥ <span id="livesEl">3</span></span>
+      <span style="margin-left:12px;font-size:11px;color:#aaa">ZONE <span id="zoneNum">1</span>/5</span>
+    </div>
+  </div>
+  <canvas id="cv"></canvas>
+  <div id="controls-hint">← → เดิน | ↑ / SPACE กระโดด | ESC ปิดหน้าต่าง</div>
+
+  <div id="overlay">
+    <h1>🕵️ พยาบาลนักสืบชุมชน</h1>
+    <p style="color:#e8b04b;font-size:16px;margin-bottom:4px">บทที่ 2: การวินิจฉัยและจัดลำดับความสำคัญ</p>
+    <p>สำรวจชุมชนบ้านโคกหนองน้ำ — กระโดดโหม่งบล็อก❓ และเดินชนป้าย📋 เพื่อเรียนรู้กระบวนการวินิจฉัยปัญหาชุมชน</p>
+    <div style="font-size:11px;color:#777;margin-bottom:14px">← → เดิน &nbsp;|&nbsp; ↑ / SPACE กระโดด</div>
+    <button class="btn" id="startBtn">▶ เริ่มภารกิจ</button>
+  </div>
+
+  <div id="popup">
+    <div class="ptitle" id="popupTitle">ข้อมูล <span onclick="closePopup()">✕</span></div>
+    <div class="pbody" id="popupBody"></div>
+  </div>
+
+  <div id="mobileCtrl">
+    <div>
+      <button id="btnLeft">◀</button>
+      <button id="btnRight" style="margin-left:6px">▶</button>
+    </div>
+    <button id="btnJump">▲ JUMP</button>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('cv');
+const ctx=cv.getContext('2d');
+const W=960,H=480,TILE=32;
+cv.width=W;cv.height=H;
+
+let score=0,lives=3,gameStarted=false,popupOpen=false;
+let camX=0,currentZone=0;
+const zones=['2-1','2-2','2-3','2-4','2-5'];
+const zoneNames=['เส้นทางสำรวจ','วิเคราะห์ปัญหา','ข้อวินิจฉัย','จัดลำดับความสำคัญ','ประชาคมชุมชน'];
+
+// Zone colors (sky, ground, ground2)
+const zoneColors=[
+  ['#0d1b4d','#1a3a6b','#4a7c59','#2d5a3d'],
+  ['#1a0d2e','#3d1a5c','#8b5a3c','#5a3a28'],
+  ['#0d2a1a','#1a5c3d','#3d7c5c','#2a5c3d'],
+  ['#2a1a0d','#5c3d1a','#7c5a3d','#5a3d28'],
+  ['#0d1a2a','#1a3d5c','#5c7c9c','#3d5c7c']
+];
+
+// --- CONTENT DATA ---
+const popupData = {
+  'intro':{title:'🗺️ ภารกิจพยาบาลนักสืบ',body:`
+    <h3>ชุมชนบ้านโคกหนองน้ำ</h3>
+    <p>ท่านถูกส่งมาวินิจฉัยปัญหาสุขภาพชุมชน โดยใช้สมการ:</p>
+    <div class="formula">ปัญหา = (สิ่งที่ควรจะเป็น – สิ่งที่เป็นอยู่) × ความตระหนัก</div>
+    <p>เดินไปข้างหน้าเพื่อค้นพบข้อมูลและวินิจฉัยปัญหาชุมชน!</p>
+  `},
+  'step1':{title:'📊 ขั้นตอนการวินิจฉัยชุมชน',body:`
+    <h3>4 ขั้นตอนหลัก</h3>
+    <div class="stat"><span class="label">1. ตีความข้อมูล</span><span class="val">Interpreting</span></div>
+    <div class="stat"><span class="label">2. ระบุปัญหา</span><span class="val">Identifying</span></div>
+    <div class="stat"><span class="label">3. วิเคราะห์สาเหตุ</span><span class="val">Analyzing</span></div>
+    <div class="stat"><span class="label">4. พิจารณาต้นทุนสังคม</span><span class="val">Resources</span></div>
+    <div class="formula">เปรียบเทียบ: ข้อมูลจากสำรวจ vs เกณฑ์ จปฐ / สธ</div>
+  `},
+  'case_A':{title:'🔴 แฟ้มคดีที่ 1: คดีพุงยื่น',body:`
+    <h3>ปัญหาโภชนาการ</h3>
+    <div class="stat"><span class="label">สภาพปัญหา</span><span class="val">โภชนาการเกิน 40%</span></div>
+    <div class="stat"><span class="label">กลุ่มเป้าหมาย</span><span class="val">อายุ 35 ปีขึ้นไป</span></div>
+    <div class="formula">สาเหตุ: พฤติกรรมสุขภาพไม่เหมาะสม + ไม่ตระหนัก</div>
+    <div class="bar-wrap">
+      <div class="bar-label">รอบเอวเกินมาตรฐาน</div>
+      <div class="bar-track"><div class="bar-fill" style="width:40%;background:#e74c3c">40%</div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">ไม่ออกกำลังกาย</div>
+      <div class="bar-track"><div class="bar-fill" style="width:50%;background:#e67e22">50%</div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">อาหารรสหวานจัด</div>
+      <div class="bar-track"><div class="bar-fill" style="width:35%;background:#f39c12">35%</div></div>
+    </div>
+    <p style="margin-top:8px"><span class="badge yellow">ขนาดปัญหา: 2 คะแนน</span><span class="badge yellow">ความรุนแรง: 2</span><span class="badge yellow">รวม: 8 คะแนน</span></p>
+  `},
+  'case_B':{title:'🦟 แฟ้มคดีที่ 2: คดีชุมชนว้าวุ่น',body:`
+    <h3>ปัญหาสุขาภิบาล</h3>
+    <div class="stat"><span class="label">สภาพปัญหา</span><span class="val">สัตว์/แมลงนำโรค 71.4%</span></div>
+    <div class="stat"><span class="label">กลุ่มเป้าหมาย</span><span class="val">ครัวเรือนในชุมชน</span></div>
+    <div class="formula">สาเหตุ: สุขาภิบาลที่พักอาศัยไม่เหมาะสม</div>
+    <div class="bar-wrap">
+      <div class="bar-label">ถูกรบกวนจากยุง</div>
+      <div class="bar-track"><div class="bar-fill" style="width:51%;background:#8e44ad">51%</div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">บ้านเรือนไม่สะอาด</div>
+      <div class="bar-track"><div class="bar-fill" style="width:28.6%;background:#2980b9">29%</div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">ถังขยะไม่ถูกสุขลักษณะ</div>
+      <div class="bar-track"><div class="bar-fill" style="width:21.4%;background:#16a085">21%</div></div>
+    </div>
+    <p style="margin-top:8px"><span class="badge green">ขนาดปัญหา: 3 คะแนน</span><span class="badge green">ความยากง่าย: 3</span><span class="badge green">รวม: 10 คะแนน</span></p>
+  `},
+  'case_C':{title:'🏥 แฟ้มคดีที่ 3: คดีภัยเงียบ',body:`
+    <h3>ปัญหาพฤติกรรมสุขภาพ</h3>
+    <div class="stat"><span class="label">สภาพปัญหา</span><span class="val">ไม่ตรวจสุขภาพประจำปี</span></div>
+    <div class="stat"><span class="label">กลุ่มเป้าหมาย</span><span class="val">อายุ 15 ปีขึ้นไป</span></div>
+    <div class="formula">สาเหตุ: ขาดความตระหนักในการป้องกันโรค</div>
+    <div class="bar-wrap">
+      <div class="bar-label">ไม่ตรวจโรคเบาหวาน</div>
+      <div class="bar-track"><div class="bar-fill" style="width:28.7%;background:#e74c3c">29%</div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">ไม่ตรวจโรคความดัน</div>
+      <div class="bar-track"><div class="bar-fill" style="width:27.7%;background:#e67e22">28%</div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">สตรีไม่ตรวจมะเร็งเต้านม</div>
+      <div class="bar-track"><div class="bar-fill" style="width:48.1%;background:#8e44ad">48%</div></div>
+    </div>
+    <p style="margin-top:8px"><span class="badge blue">ขนาด: 2</span><span class="badge blue">ความยากง่าย: 4</span><span class="badge blue">รวม: 8 คะแนน</span></p>
+  `},
+  'case_D':{title:'🍺 แฟ้มคดีที่ 4: คดีวัยรุ่นนักดื่ม',body:`
+    <h3>ปัญหาพฤติกรรมเสี่ยง</h3>
+    <div class="stat"><span class="label">สภาพปัญหา</span><span class="val">ดื่มสุรา/แอลกอฮอล์ 80%</span></div>
+    <div class="stat"><span class="label">กลุ่มเป้าหมาย</span><span class="val">เด็กวัยรุ่น 10-24 ปี</span></div>
+    <div class="formula">สาเหตุ: ค่านิยมและพฤติกรรมเสี่ยงจากกลุ่มเพื่อน</div>
+    <div class="bar-wrap">
+      <div class="bar-label">ดื่มในรอบ 12 เดือน</div>
+      <div class="bar-track"><div class="bar-fill" style="width:27.4%;background:#c0392b">27%</div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">เคยดื่มแต่เลิกแล้ว</div>
+      <div class="bar-track"><div class="bar-fill" style="width:17.8%;background:#e67e22">18%</div></div>
+    </div>
+    <p style="margin-top:8px"><span class="badge red">ความรุนแรง: 3</span><span class="badge red">ความตระหนัก: 4</span><span class="badge red">รวม: 10 คะแนน</span></p>
+  `},
+  'hanlon':{title:'⚖️ Hanlon Method — 4 เกณฑ์',body:`
+    <h3>วิธีอิงเกณฑ์ (Criteria Method)</h3>
+    <div class="stat"><span class="label">1. ขนาดปัญหา (Size)</span><span class="val">0-4 คะแนน</span></div>
+    <div class="stat"><span class="label">2. ความรุนแรง (Severity)</span><span class="val">0-4 คะแนน</span></div>
+    <div class="stat"><span class="label">3. ความยากง่าย (Feasibility)</span><span class="val">0-4 คะแนน</span></div>
+    <div class="stat"><span class="label">4. ความตระหนัก (Concern)</span><span class="val">0-4 คะแนน</span></div>
+    <div class="formula">สูตร: (ขนาด + ความรุนแรง) × ความยากง่าย × ความตระหนัก</div>
+    <h3 style="margin-top:10px">ตารางผลคะแนน</h3>
+    <div class="stat"><span class="label">ปัญหา A (โภชนาการ)</span><span class="val" style="color:#f39c12">รวม 8 คะแนน</span></div>
+    <div class="stat"><span class="label">ปัญหา B (สุขาภิบาล)</span><span class="val" style="color:#2ecc71">รวม 10 คะแนน 🏆</span></div>
+    <div class="stat"><span class="label">ปัญหา C (ตรวจสุขภาพ)</span><span class="val" style="color:#3498db">รวม 8 คะแนน</span></div>
+    <div class="stat"><span class="label">ปัญหา D (วัยรุ่น)</span><span class="val" style="color:#2ecc71">รวม 10 คะแนน 🏆</span></div>
+    <p style="margin-top:8px;color:#aaa">เมื่อคะแนนเท่ากัน → ทำประชาคมเพื่อรับฟังเสียงชุมชน</p>
+  `},
+  'diagnosis_formula':{title:'🧪 สมการข้อวินิจฉัยชุมชน',body:`
+    <h3>โครงสร้าง 4 องค์ประกอบ</h3>
+    <p><span class="badge red">สีแดง</span> กลุ่มคน/ชุมชนที่ได้รับผลกระทบ</p>
+    <p><span class="badge yellow">สีเหลือง</span> สภาพปัญหา/ความเสี่ยง</p>
+    <p><span class="badge green">สีเขียว</span> ปัจจัยที่สัมพันธ์กับการเกิดปัญหา</p>
+    <p><span class="badge blue">สีฟ้า</span> ข้อมูลและหลักฐานสนับสนุน</p>
+    <div class="formula">ตัวอย่าง: ครัวเรือนร้อยละ 71.4 ถูกรบกวนจากสัตว์/แมลงนำโรค เนื่องจากสุขาภิบาลที่พักอาศัยไม่เหมาะสม (ข้อมูลสนับสนุน: ยุง 51.4%, หนู 25.7%)</div>
+  `},
+  'criteria':{title:'📏 เกณฑ์เปรียบเทียบ (จปฐ)',body:`
+    <h3>การเทียบเคียงข้อมูล</h3>
+    <div class="stat"><span class="label">เกณฑ์ จปฐ</span><span class="val">ความจำเป็นพื้นฐาน</span></div>
+    <div class="stat"><span class="label">เกณฑ์ สปสช</span><span class="val">หลักประกันสุขภาพ</span></div>
+    <div class="stat"><span class="label">เกณฑ์ สธ/สสจ</span><span class="val">กระทรวงสาธารณสุข</span></div>
+    <div class="stat"><span class="label">เกณฑ์ WHO</span><span class="val">องค์การอนามัยโลก</span></div>
+    <div class="formula">ตัวอย่าง: ตรวจคัดกรองเบาหวาน ≥90% (เกณฑ์ สธ) แต่ผลสำรวจได้เพียง 45% → ปัญหา 55%</div>
+    <h3 style="margin-top:8px">4 เงื่อนไขที่เป็น "ปัญหา"</h3>
+    <div class="stat"><span class="label">1.</span><span class="val">ไม่เป็นไปตามเกณฑ์</span></div>
+    <div class="stat"><span class="label">2.</span><span class="val">ชุมชนเห็นว่าเป็นปัญหา</span></div>
+    <div class="stat"><span class="label">3.</span><span class="val">ชุมชนมองไม่เห็นแต่เป็นปัญหา</span></div>
+    <div class="stat"><span class="label">4.</span><span class="val">คาดว่าจะเป็นปัญหาในอนาคต</span></div>
+  `},
+  'priority':{title:'🏁 ผลการจัดลำดับ',body:`
+    <h3>สรุป: จัดลำดับความสำคัญ</h3>
+    <div class="formula">ปัญหา B และ D ได้คะแนนสูงสุด (10 คะแนน)</div>
+    <p>เมื่อคะแนนเท่ากัน → ทำประชาคมหาเสียงส่วนใหญ่</p>
+    <h3 style="margin-top:10px">วิธีการจัดลำดับ</h3>
+    <div class="stat"><span class="label">วิธีอิงกลุ่ม (Nominal)</span><span class="val">โหวตโดยกลุ่ม</span></div>
+    <div class="stat"><span class="label">วิธีอิงเกณฑ์ (Hanlon)</span><span class="val">ใช้คะแนน 4 ด้าน</span></div>
+    <div class="stat"><span class="label">วิธีอิงกลุ่มปัญหา</span><span class="val">เปรียบเทียบกันเอง</span></div>
+    <p style="margin-top:8px;color:#5de0a0">✅ ก้าวต่อไป: นำข้อวินิจฉัยไปวางแผนและจัดลำดับความสำคัญ</p>
+  `},
+  'next':{title:'🎯 ก้าวต่อไป',body:`
+    <h3>จากข้อวินิจฉัยสู่การลงมือแก้ไขจริง</h3>
+    <div class="stat"><span class="label">✅ เสร็จสิ้น</span><span class="val">การวินิจฉัยปัญหา</span></div>
+    <div class="stat"><span class="label">▶ ต่อไป</span><span class="val">การวางแผนและจัดลำดับ</span></div>
+    <div class="stat"><span class="label">▷ อนาคต</span><span class="val">การนำไปปฏิบัติ</span></div>
+    <div class="stat"><span class="label">◇ สุดท้าย</span><span class="val">การประเมินผล</span></div>
+    <div class="formula">การวินิจฉัยที่แม่นยำ คือเข็มทิศสู่ชุมชนที่แข็งแรง</div>
+  `}
+};
+
+// --- WORLD LAYOUT ---
+// Each zone is 20 tiles wide, so total world width = 100 tiles = 3200px
+// Ground at row 12 (y=384), ceiling at 0
+
+function makeLevelData(){
+  const blocks=[]; // {x,y,type,data,hit}
+  const signs=[];  // {x,y,data}
+  const platforms=[]; // {x,y,w}
+  const pipes=[];  // {x,zone}
+  const decorations=[]; // {x,y,type}
+
+  // ==================== ZONE 1: เส้นทางสำรวจ ====================
+  // Floor: tiles 0-19 (x:0-640)
+  platforms.push({x:3*32,y:9*32,w:3*32}); // platform
+  platforms.push({x:9*32,y:8*32,w:2*32});
+  platforms.push({x:14*32,y:9*32,w:3*32});
+
+  // Question blocks
+  blocks.push({x:4*32,y:7*32,type:'?',data:'intro',hit:false});
+  blocks.push({x:10*32,y:7*32,type:'?',data:'step1',hit:false});
+  blocks.push({x:14*32,y:6*32,type:'?',data:'criteria',hit:false});
+
+  // Signs
+  signs.push({x:1*32,y:11*32,data:'intro'});
+  signs.push({x:17*32,y:11*32,data:'step1'});
+
+  // Pipe end of zone 1 (tile 19)
+  pipes.push({x:19*32,zone:1});
+  decorations.push({x:6*32,y:11*32,type:'mushroom'});
+
+  // ==================== ZONE 2: วิเคราะห์ปัญหา (tiles 20-39) ====================
+  const o2=20*32;
+  platforms.push({x:o2+2*32,y:8*32,w:3*32});
+  platforms.push({x:o2+7*32,y:7*32,w:2*32});
+  platforms.push({x:o2+12*32,y:8*32,w:4*32});
+
+  blocks.push({x:o2+2*32,y:6*32,type:'?',data:'case_A',hit:false});
+  blocks.push({x:o2+3*32,y:6*32,type:'?',data:'case_B',hit:false});
+  blocks.push({x:o2+8*32,y:5*32,type:'?',data:'diagnosis_formula',hit:false});
+
+  signs.push({x:o2+5*32,y:11*32,data:'case_A'});
+  signs.push({x:o2+15*32,y:11*32,data:'case_B'});
+
+  pipes.push({x:o2+19*32,zone:2});
+
+  // ==================== ZONE 3: ข้อวินิจฉัย (tiles 40-59) ====================
+  const o3=40*32;
+  platforms.push({x:o3+1*32,y:9*32,w:2*32});
+  platforms.push({x:o3+5*32,y:7*32,w:3*32});
+  platforms.push({x:o3+10*32,y:8*32,w:2*32});
+  platforms.push({x:o3+14*32,y:7*32,w:3*32});
+
+  blocks.push({x:o3+2*32,y:7*32,type:'?',data:'case_C',hit:false});
+  blocks.push({x:o3+5*32,y:5*32,type:'?',data:'case_D',hit:false});
+  blocks.push({x:o3+6*32,y:5*32,type:'?',data:'diagnosis_formula',hit:false});
+  blocks.push({x:o3+10*32,y:6*32,type:'?',data:'criteria',hit:false});
+  blocks.push({x:o3+15*32,y:5*32,type:'?',data:'case_A',hit:false});
+
+  signs.push({x:o3+8*32,y:11*32,data:'case_C'});
+  signs.push({x:o3+16*32,y:11*32,data:'case_D'});
+
+  pipes.push({x:o3+19*32,zone:3});
+
+  // ==================== ZONE 4: จัดลำดับ (tiles 60-79) ====================
+  const o4=60*32;
+  platforms.push({x:o4+2*32,y:8*32,w:4*32});
+  platforms.push({x:o4+8*32,y:6*32,w:3*32});
+  platforms.push({x:o4+13*32,y:8*32,w:4*32});
+
+  blocks.push({x:o4+3*32,y:6*32,type:'?',data:'hanlon',hit:false});
+  blocks.push({x:o4+4*32,y:6*32,type:'?',data:'hanlon',hit:false});
+  blocks.push({x:o4+9*32,y:4*32,type:'?',data:'priority',hit:false});
+  blocks.push({x:o4+10*32,y:4*32,type:'?',data:'hanlon',hit:false});
+
+  signs.push({x:o4+6*32,y:11*32,data:'hanlon'});
+  signs.push({x:o4+16*32,y:11*32,data:'priority'});
+
+  pipes.push({x:o4+19*32,zone:4});
+
+  // ==================== ZONE 5: ประชาคม (tiles 80-99) ====================
+  const o5=80*32;
+  platforms.push({x:o5+2*32,y:9*32,w:2*32});
+  platforms.push({x:o5+6*32,y:7*32,w:3*32});
+  platforms.push({x:o5+11*32,y:9*32,w:3*32});
+  platforms.push({x:o5+15*32,y:7*32,w:4*32});
+
+  blocks.push({x:o5+2*32,y:7*32,type:'?',data:'priority',hit:false});
+  blocks.push({x:o5+7*32,y:5*32,type:'?',data:'next',hit:false});
+  blocks.push({x:o5+8*32,y:5*32,type:'?',data:'next',hit:false});
+  blocks.push({x:o5+12*32,y:7*32,type:'?',data:'hanlon',hit:false});
+
+  signs.push({x:o5+4*32,y:11*32,data:'priority'});
+  signs.push({x:o5+13*32,y:11*32,data:'next'});
+
+  // End flag instead of pipe
+  pipes.push({x:o5+18*32,zone:5,flag:true});
+
+  return {blocks,signs,platforms,pipes,decorations};
+}
+
+const level=makeLevelData();
+const WORLD_W=100*TILE; // 3200px
+const GROUND_Y=12*TILE; // 384
+
+// --- PLAYER ---
+const p={
+  x:60,y:GROUND_Y-48,
+  vx:0,vy:0,
+  w:24,h:36,
+  onGround:false,
+  facing:1,
+  animFrame:0,
+  animTimer:0,
+  invincible:0
+};
+
+const keys={left:false,right:false,jump:false};
+let jumpHeld=false;
+
+// --- INPUT ---
+document.addEventListener('keydown',e=>{
+  if(e.code==='ArrowLeft'||e.code==='KeyA') keys.left=true;
+  if(e.code==='ArrowRight'||e.code==='KeyD') keys.right=true;
+  if((e.code==='ArrowUp'||e.code==='Space')&&!jumpHeld){
+    keys.jump=true; jumpHeld=true;
+  }
+  if(e.code==='Escape') closePopup();
+  e.preventDefault();
+},{passive:false});
+document.addEventListener('keyup',e=>{
+  if(e.code==='ArrowLeft'||e.code==='KeyA') keys.left=false;
+  if(e.code==='ArrowRight'||e.code==='KeyD') keys.right=false;
+  if(e.code==='ArrowUp'||e.code==='Space'){keys.jump=false;jumpHeld=false;}
+});
+
+// Mobile controls
+document.getElementById('btnLeft').addEventListener('touchstart',e=>{keys.left=true;e.preventDefault();},{passive:false});
+document.getElementById('btnLeft').addEventListener('touchend',e=>{keys.left=false;e.preventDefault();},{passive:false});
+document.getElementById('btnRight').addEventListener('touchstart',e=>{keys.right=true;e.preventDefault();},{passive:false});
+document.getElementById('btnRight').addEventListener('touchend',e=>{keys.right=false;e.preventDefault();},{passive:false});
+document.getElementById('btnJump').addEventListener('touchstart',e=>{if(!jumpHeld){keys.jump=true;jumpHeld=true;}e.preventDefault();},{passive:false});
+document.getElementById('btnJump').addEventListener('touchend',e=>{keys.jump=false;jumpHeld=false;e.preventDefault();},{passive:false});
+
+function closePopup(){
+  document.getElementById('popup').style.display='none';
+  popupOpen=false;
+}
+
+function openPopup(key){
+  const d=popupData[key];
+  if(!d)return;
+  document.getElementById('popupTitle').innerHTML=d.title+' <span onclick="closePopup()">✕</span>';
+  document.getElementById('popupBody').innerHTML=d.body;
+  document.getElementById('popup').style.display='block';
+  popupOpen=true;
+  score+=100;
+  updateHUD();
+}
+
+function updateHUD(){
+  document.getElementById('scoreEl').textContent=String(score).padStart(6,'0');
+  document.getElementById('livesEl').textContent=lives;
+  document.getElementById('zoneNum').textContent=currentZone+1;
+  document.getElementById('worldLabel').textContent='WORLD '+zones[currentZone];
+  document.getElementById('zoneLabel').textContent=zoneNames[currentZone];
+}
+
+// Popup drag (desktop)
+let pdrag=false,pdx=0,pdy=0;
+document.getElementById('popup').addEventListener('mousedown',e=>{pdrag=true;pdx=e.clientX;pdy=e.clientY;});
+document.addEventListener('mousemove',e=>{
+  if(!pdrag)return;
+  const pop=document.getElementById('popup');
+  const rect=pop.parentElement.getBoundingClientRect();
+  let left=parseFloat(pop.style.left||'50%')-pop.offsetWidth/2+(e.clientX-pdx);
+  let top=parseFloat(pop.style.top||'60')+(e.clientY-pdy);
+  pop.style.left=(left+pop.offsetWidth/2)+'px';pop.style.top=Math.max(50,top)+'px';pdx=e.clientX;pdy=e.clientY;
+});
+document.addEventListener('mouseup',()=>pdrag=false);
+
+// --- PHYSICS ---
+function update(){
+  if(!gameStarted||popupOpen) return;
+
+  const spd=4.5, jmp=-11.5, gravity=0.6, maxFall=14;
+
+  if(keys.left){p.vx=-spd;p.facing=-1;}
+  else if(keys.right){p.vx=spd;p.facing=1;}
+  else p.vx*=0.7;
+
+  if(keys.jump&&p.onGround){
+    p.vy=jmp;p.onGround=false;keys.jump=false;
+  }
+
+  p.vy=Math.min(p.vy+gravity,maxFall);
+  p.x+=p.vx;
+  p.y+=p.vy;
+
+  p.onGround=false;
+
+  // Ground collision
+  if(p.y+p.h>=GROUND_Y){p.y=GROUND_Y-p.h;p.vy=0;p.onGround=true;}
+
+  // World boundary
+  if(p.x<0)p.x=0;
+  if(p.x+p.w>WORLD_W-32)p.x=WORLD_W-32-p.w;
+
+  // Platform collisions
+  for(const pl of level.platforms){
+    if(p.x+p.w>pl.x&&p.x<pl.x+pl.w){
+      if(p.y+p.h>=pl.y&&p.y+p.h<=pl.y+16&&p.vy>=0){
+        p.y=pl.y-p.h;p.vy=0;p.onGround=true;
+      }
+      // Head bump on underside
+      if(p.y<=pl.y+TILE&&p.y>=pl.y+TILE-10&&p.vy<0){
+        p.vy=1;
+      }
+    }
+  }
+
+  // Block collisions (head bump)
+  for(const b of level.blocks){
+    if(!b.hit&&p.x+p.w>b.x+2&&p.x<b.x+30){
+      // Head bump
+      if(p.y<=b.y+TILE&&p.y>=b.y+TILE-12&&p.vy<0){
+        b.hit=true;b.bounceTimer=8;
+        p.vy=2;
+        openPopup(b.data);
+        score+=200;updateHUD();
+      }
+      // Standing on block
+      if(p.y+p.h>=b.y&&p.y+p.h<=b.y+10&&p.vy>=0){
+        p.y=b.y-p.h;p.vy=0;p.onGround=true;
+      }
+    }
+  }
+
+  // Sign collisions
+  for(const s of level.signs){
+    if(p.x+p.w>s.x+4&&p.x<s.x+28&&p.y+p.h>s.y&&p.y<s.y+TILE){
+      openPopup(s.data);
+    }
+  }
+
+  // Pipe collisions
+  for(const pp of level.pipes){
+    if(p.x+p.w>pp.x+4&&p.x<pp.x+56){
+      if(p.y+p.h>=GROUND_Y-64){
+        // Transition zone
+        const z=pp.zone-1;
+        if(z!==currentZone&&z<5){
+          currentZone=z;
+          score+=500;updateHUD();
+        }
+      }
+    }
+  }
+
+  // Animation
+  p.animTimer++;
+  if(Math.abs(p.vx)>0.5&&p.onGround){
+    if(p.animTimer%8===0)p.animFrame=(p.animFrame+1)%4;
+  } else {p.animFrame=0;}
+
+  if(p.invincible>0)p.invincible--;
+
+  // Determine zone by position
+  const zoneByX=Math.min(4,Math.floor(p.x/(20*TILE)));
+  if(zoneByX!==currentZone){currentZone=zoneByX;updateHUD();}
+
+  // Camera follows player
+  camX=Math.max(0,Math.min(p.x-W/3,WORLD_W-W));
+}
+
+// --- DRAWING ---
+function getZoneColor(){
+  const z=Math.min(4,Math.floor((camX+W/2)/(20*TILE)));
+  return zoneColors[z];
+}
+
+function drawPixelChar(x,y,facing,frame,type){
+  const sc=facing<0?-1:1;
+  ctx.save();
+  ctx.translate(x+12,y+18);
+  ctx.scale(sc,1);
+
+  // Body — nurse uniform (white top, navy skirt)
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(-10,0,20,20);
+  ctx.fillStyle='#1a237e';
+  ctx.fillRect(-10,20,20,16);
+
+  // Red cross on chest
+  ctx.fillStyle='#e53935';
+  ctx.fillRect(-2,4,4,10);
+  ctx.fillRect(-6,8,12,2);
+
+  // Arms
+  ctx.fillStyle='#ffffff';
+  if(frame===1||frame===3){
+    ctx.fillRect(-14,2,4,10); // left arm up
+    ctx.fillRect(10,8,4,10);  // right arm down
+  } else {
+    ctx.fillRect(-14,8,4,10);
+    ctx.fillRect(10,2,4,10);
+  }
+
+  // Legs — walk animation
+  ctx.fillStyle='#1a237e';
+  if(frame===0||frame===2){
+    ctx.fillRect(-8,36,8,16);
+    ctx.fillRect(0,36,8,16);
+  } else if(frame===1){
+    ctx.fillRect(-8,36,8,20);
+    ctx.fillRect(0,36,8,12);
+  } else {
+    ctx.fillRect(-8,36,8,12);
+    ctx.fillRect(0,36,8,20);
+  }
+
+  // Shoes
+  ctx.fillStyle='#37474f';
+  ctx.fillRect(-10,52,8,4);
+  ctx.fillRect(2,52,8,4);
+
+  // Head (skin tone)
+  ctx.fillStyle='#FDDBB4';
+  ctx.fillRect(-10,-24,20,20);
+
+  // Eyes
+  ctx.fillStyle='#1a1a1a';
+  ctx.fillRect(-6,-18,4,4);
+  ctx.fillRect(2,-18,4,4);
+
+  // Smile
+  ctx.fillStyle='#c0392b';
+  ctx.fillRect(-6,-10,2,2);
+  ctx.fillRect(-4,-8,2,2);
+  ctx.fillRect(2,-10,2,2);
+  ctx.fillRect(0,-8,2,2);
+
+  // Nurse cap (white with red stripe)
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(-12,-30,24,10);
+  ctx.fillStyle='#e53935';
+  ctx.fillRect(-12,-26,24,3);
+  ctx.fillStyle='#FDDBB4';
+  ctx.fillRect(-12,-30,4,10);ctx.fillRect(8,-30,4,10);
+
+  // Hair (black, peeking under cap)
+  ctx.fillStyle='#1a1a1a';
+  ctx.fillRect(-10,-42,20,14);
+
+  ctx.restore();
+}
+
+function drawBlock(bx,by,hit,bdata){
+  const sx=bx-camX;
+  if(sx<-32||sx>W+32)return;
+  if(hit){
+    ctx.fillStyle='#5a3a1a';
+    ctx.fillRect(sx,by,32,32);
+    ctx.strokeStyle='#8b5a2b';ctx.lineWidth=2;
+    ctx.strokeRect(sx+1,by+1,30,30);
+    ctx.fillStyle='#4a2a0a';
+    ctx.font='bold 16px monospace';
+    ctx.fillText('✕',sx+8,by+22);
+  } else {
+    ctx.fillStyle='#e8b04b';
+    ctx.fillRect(sx,by,32,32);
+    ctx.fillStyle='#f0c060';
+    ctx.fillRect(sx+2,by+2,28,28);
+    ctx.strokeStyle='#c09020';ctx.lineWidth=2;
+    ctx.strokeRect(sx+1,by+1,30,30);
+    ctx.fillStyle='#8b4000';
+    ctx.font='bold 20px monospace';
+    ctx.textAlign='center';
+    ctx.fillText('?',sx+16,by+22);
+    ctx.textAlign='left';
+  }
+}
+
+function drawPlatform(pl){
+  const sx=pl.x-camX;
+  if(sx+pl.w<0||sx>W)return;
+  ctx.fillStyle='#5d8a3c';
+  ctx.fillRect(sx,pl.y,pl.w,TILE);
+  ctx.fillStyle='#7ab04e';
+  ctx.fillRect(sx,pl.y,pl.w,10);
+  // Pixel dots
+  ctx.fillStyle='#4a7030';
+  for(let i=4;i<pl.w;i+=10){ctx.fillRect(sx+i,pl.y+12,4,4);}
+}
+
+function drawSign(s){
+  const sx=s.x-camX;
+  if(sx<-32||sx>W+32)return;
+  // Post
+  ctx.fillStyle='#8b6914';
+  ctx.fillRect(sx+12,s.y+16,8,16);
+  // Board
+  ctx.fillStyle='#f5deb3';
+  ctx.fillRect(sx,s.y,32,20);
+  ctx.strokeStyle='#8b6914';ctx.lineWidth=2;
+  ctx.strokeRect(sx,s.y,32,20);
+  // !! text
+  ctx.fillStyle='#c0392b';
+  ctx.font='bold 12px monospace';
+  ctx.textAlign='center';
+  ctx.fillText('📋',sx+16,s.y+15);
+  ctx.textAlign='left';
+}
+
+function drawPipe(pp){
+  const sx=pp.x-camX;
+  if(sx<-64||sx>W+64)return;
+  if(pp.flag){
+    // Checkpoint flag
+    ctx.fillStyle='#5a3a1a';
+    ctx.fillRect(sx+12,GROUND_Y-120,4,120);
+    ctx.fillStyle='#2ecc71';
+    ctx.fillRect(sx+16,GROUND_Y-120,32,20);
+    ctx.fillStyle='#27ae60';
+    ctx.fillRect(sx+16,GROUND_Y-100,32,5);
+    ctx.fillStyle='#ffffff';
+    ctx.font='10px monospace';
+    ctx.fillText('GOAL',sx+18,GROUND_Y-106);
+  } else {
+    // Warp pipe
+    ctx.fillStyle='#27ae60';
+    ctx.fillRect(sx,GROUND_Y-64,56,64);
+    ctx.fillStyle='#2ecc71';
+    ctx.fillRect(sx,GROUND_Y-64,56,16);
+    ctx.fillStyle='#1e8449';
+    ctx.fillRect(sx+4,GROUND_Y-56,4,56);
+    ctx.fillRect(sx+48,GROUND_Y-56,4,56);
+    ctx.fillRect(sx+4,GROUND_Y-50,48,4);
+    // Arrow
+    ctx.fillStyle='#f0c060';
+    ctx.font='16px monospace';
+    ctx.textAlign='center';
+    ctx.fillText('▶',sx+28,GROUND_Y-30);
+    ctx.textAlign='left';
+  }
+}
+
+function drawDecoration(d){
+  const sx=d.x-camX;
+  if(sx<-32||sx>W+32)return;
+  if(d.type==='mushroom'){
+    // Simple mushroom
+    ctx.fillStyle='#e74c3c';
+    ctx.beginPath();ctx.arc(sx+16,GROUND_Y-20,16,Math.PI,0);ctx.fill();
+    ctx.fillStyle='#c0392b';
+    ctx.beginPath();ctx.arc(sx+8,GROUND_Y-28,4,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(sx+24,GROUND_Y-28,4,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f5deb3';
+    ctx.fillRect(sx+10,GROUND_Y-20,12,12);
+  }
+}
+
+function drawBackground(){
+  const zColors=getZoneColor();
+  // Sky gradient simulation
+  ctx.fillStyle=zColors[0];
+  ctx.fillRect(0,0,W,H*0.65);
+  ctx.fillStyle=zColors[1];
+  ctx.fillRect(0,H*0.65,W,H*0.35);
+
+  // Stars / dots in sky
+  ctx.fillStyle='rgba(255,255,255,0.4)';
+  const starSeed=Math.floor(camX/100);
+  for(let i=0;i<30;i++){
+    const sx=((i*137+starSeed*31)%W);
+    const sy=((i*79+starSeed*17)%(H*0.6));
+    ctx.fillRect(sx,sy,2,2);
+  }
+
+  // Clouds (parallax)
+  ctx.fillStyle='rgba(255,255,255,0.15)';
+  for(let i=0;i<5;i++){
+    const cx=((i*300-camX*0.3+5000)%W+W*2)%W;
+    const cy=40+i*25;
+    ctx.fillRect(cx,cy,60,20);
+    ctx.fillRect(cx+10,cy-10,40,20);
+  }
+
+  // Ground
+  ctx.fillStyle=zColors[2];
+  ctx.fillRect(0,GROUND_Y,W,H-GROUND_Y);
+  ctx.fillStyle=zColors[3];
+  ctx.fillRect(0,GROUND_Y,W,10);
+  // Ground pixel pattern
+  ctx.fillStyle='rgba(0,0,0,0.2)';
+  for(let x=0;x<W;x+=16){ctx.fillRect(x,GROUND_Y,8,4);}
+}
+
+function drawHUD_zone(){
+  // Zone label overlay at left top
+  ctx.fillStyle='rgba(0,0,0,0.5)';
+  ctx.fillRect(8,8,180,24);
+  ctx.fillStyle='#e8b04b';
+  ctx.font='12px monospace';
+  ctx.fillText('ZONE '+(currentZone+1)+': '+zoneNames[currentZone],14,24);
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  drawBackground();
+
+  // Draw decorations
+  for(const d of level.decorations) drawDecoration(d);
+
+  // Draw platforms
+  for(const pl of level.platforms) drawPlatform(pl);
+
+  // Draw pipes
+  for(const pp of level.pipes) drawPipe(pp);
+
+  // Draw blocks
+  for(const b of level.blocks) drawBlock(b.x-camX,b.y,b.hit,b.data);
+
+  // Draw signs
+  for(const s of level.signs) drawSign(s);
+
+  // Draw player
+  if(p.invincible%2===0){
+    drawPixelChar(p.x-camX,p.y,p.facing,p.animFrame,'nurse');
+  }
+
+  drawHUD_zone();
+}
+
+let last=0;
+function loop(ts){
+  const dt=ts-last;last=ts;
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('startBtn').onclick=function(){
+  document.getElementById('overlay').style.display='none';
+  gameStarted=true;
+  updateHUD();
+  requestAnimationFrame(loop);
+};
+
+// Initial draw
+draw();
+</script>
+</body>
+</html>
