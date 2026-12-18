@@ -73,7 +73,7 @@ tr:hover td{background:#fff7ec}
 <section class="card">
   <div class="row" style="justify-content:space-between;margin-bottom:10px">
     <h2 style="margin:0">คะแนนรายด่าน</h2>
-    <div class="row"><input type="search" id="q" placeholder="ค้นหารหัส/ชื่อ"><button class="btn" id="rf">รีเฟรช</button><button class="btn" id="csv">ดาวน์โหลด CSV</button></div>
+    <div class="row"><input type="search" id="q" placeholder="ค้นหารหัส/ชื่อ/ชื่อเล่น"><button class="btn" id="rf">รีเฟรช</button><button class="btn" id="csv">ดาวน์โหลด CSV</button></div>
   </div>
   <div class="sum" id="sum"></div>
   <div class="tw"><table id="tb"></table></div>
@@ -133,9 +133,9 @@ function cell(v){
 }
 function rowsView(){
   const q=$("q").value.trim().toLowerCase();
-  let rs=DATA.filter(r=>!q||String(r.sid).includes(q)||String(r.name||"").toLowerCase().includes(q));
+  let rs=DATA.filter(r=>!q||String(r.sid).includes(q)||String(r.name||"").toLowerCase().includes(q)||String(r.nick||"").toLowerCase().includes(q));
   const k=SORT.k,d=SORT.d;
-  rs.sort((a,b)=>{let x,y;if(k==="sid"||k==="name"){x=String(a[k]||"");y=String(b[k]||"");return x.localeCompare(y,"th")*d}
+  rs.sort((a,b)=>{let x,y;if(k==="sid"||k==="name"||k==="nick"){x=String(a[k]||"");y=String(b[k]||"");return x.localeCompare(y,"th")*d}
     const c=COLS.find(c=>c.k===k);x=(c.get(a)||{v:-1}).v;y=(c.get(b)||{v:-1}).v;return (x-y)*d||String(a.sid).localeCompare(String(b.sid))});
   return rs;
 }
@@ -143,15 +143,15 @@ function drawTable(){
   const n=DATA.length;
   $("sum").innerHTML=`<div><b>${n}</b><span>นิสิตทั้งหมด</span></div>`+COLS.map(c=>{const p=DATA.filter(r=>c.get(r)).length;return`<div><b>${p}/${n}</b><span>เล่นแล้ว · ${c.h}</span></div>`}).join("");
   const arrow=k=>SORT.k===k?(SORT.d>0?" ▲":" ▼"):"";
-  let h=`<thead><tr><th class="l" data-k="sid">รหัสนิสิต${arrow("sid")}</th><th class="l" data-k="name">ชื่อ-สกุล${arrow("name")}</th>`+COLS.map(c=>`<th data-k="${c.k}">${c.h}${arrow(c.k)}<small>${c.sub}</small></th>`).join("")+`</tr></thead><tbody>`;
-  h+=rowsView().map(r=>`<tr><td class="l">${esc(r.sid)}</td><td class="l">${esc(r.name)}</td>${COLS.map(c=>cell(c.get(r))).join("")}</tr>`).join("");
+  let h=`<thead><tr><th class="l" data-k="sid">รหัสนิสิต${arrow("sid")}</th><th class="l" data-k="name">ชื่อ-สกุล${arrow("name")}</th><th class="l" data-k="nick">ชื่อเล่น${arrow("nick")}</th>`+COLS.map(c=>`<th data-k="${c.k}">${c.h}${arrow(c.k)}<small>${c.sub}</small></th>`).join("")+`</tr></thead><tbody>`;
+  h+=rowsView().map(r=>`<tr><td class="l">${esc(r.sid)}</td><td class="l">${esc(r.name)}</td><td class="l">${r.nick?esc(r.nick):'<span class="no">–</span>'}</td>${COLS.map(c=>cell(c.get(r))).join("")}</tr>`).join("");
   $("tb").innerHTML=h+"</tbody>";
-  $("tb").querySelectorAll("th").forEach(t=>t.onclick=()=>{const k=t.dataset.k;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:k==="sid"||k==="name"?1:-1};drawTable()});
+  $("tb").querySelectorAll("th").forEach(t=>t.onclick=()=>{const k=t.dataset.k;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:k==="sid"||k==="name"||k==="nick"?1:-1};drawTable()});
 }
 function csv(){
-  const head=["รหัสนิสิต","ชื่อ-สกุล","บท1 ด่าน(/4)","บท1 ดาว(/12)","บท1 แต้ม","ศึกวินิจฉัย ดาว","ศึกวินิจฉัย ครั้ง","ศึกประชาคม ดาว","ศึกประชาคม ครั้ง","ศึกปาข้ามรั้ว ดาว","ศึกปาข้ามรั้ว แต้ม","แคสตรีท ประเภท ดาว","แคสตรีท คำนวณ ดาว","แคสตรีท แต้ม","นักล่ามอน ยา ดาว","นักล่ามอน บทบาท ดาว","นักล่ามอน วัฒนธรรม ดาว","นักล่ามอน แต้ม"];
+  const head=["รหัสนิสิต","ชื่อ-สกุล","ชื่อเล่น","บท1 ด่าน(/4)","บท1 ดาว(/12)","บท1 แต้ม","ศึกวินิจฉัย ดาว","ศึกวินิจฉัย ครั้ง","ศึกประชาคม ดาว","ศึกประชาคม ครั้ง","ศึกปาข้ามรั้ว ดาว","ศึกปาข้ามรั้ว แต้ม","แคสตรีท ประเภท ดาว","แคสตรีท คำนวณ ดาว","แคสตรีท แต้ม","นักล่ามอน ยา ดาว","นักล่ามอน บทบาท ดาว","นักล่ามอน วัฒนธรรม ดาว","นักล่ามอน แต้ม"];
   const g=(r,id,f)=>r.m&&r.m[id]?r.m[id][f]:"";
-  const lines=[head].concat(rowsView().map(r=>[r.sid,r.name,r.started?r.lv:"",r.started?(r.stars||[]).reduce((a,b)=>a+(b||0),0):"",r.started?r.score:"",g(r,"ch2-diag","best"),g(r,"ch2-diag","attempts"),g(r,"ch2-rank","best"),g(r,"ch2-rank","attempts"),g(r,"ch3-duel","best"),r.dp||"",g(r,"ch4-type","best"),g(r,"ch4-calc","best"),r.up||"",g(r,"ch5-rdu","best"),g(r,"ch5-role","best"),g(r,"ch5-culture","best"),r.hp||""]));
+  const lines=[head].concat(rowsView().map(r=>[r.sid,r.name,r.nick||"",r.started?r.lv:"",r.started?(r.stars||[]).reduce((a,b)=>a+(b||0),0):"",r.started?r.score:"",g(r,"ch2-diag","best"),g(r,"ch2-diag","attempts"),g(r,"ch2-rank","best"),g(r,"ch2-rank","attempts"),g(r,"ch3-duel","best"),r.dp||"",g(r,"ch4-type","best"),g(r,"ch4-calc","best"),r.up||"",g(r,"ch5-rdu","best"),g(r,"ch5-role","best"),g(r,"ch5-culture","best"),r.hp||""]));
   const t="\ufeff"+lines.map(l=>l.map(x=>{x=String(x==null?"":x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(",")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download="คะแนนรายด่าน.csv";a.click();
 }

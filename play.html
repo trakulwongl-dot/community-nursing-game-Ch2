@@ -200,7 +200,7 @@ function setMe(sid,j){ME={sid,name:j.name||"",m:j.missions||{},saved:j.saved||{}
 function bar(){
   const b=$("bar");
   if(!URL_){b.innerHTML=`<span class="msg">ลิงก์ไม่ครบ กรุณาเปิดจากลิงก์ที่อาจารย์ส่งให้</span>`;return}
-  if(ME){b.innerHTML=`<span>สวัสดี <b>${(ME.name||ME.sid).replace(/[<>&]/g,"")}</b></span><button class="ghost" id="out">เปลี่ยนรหัส</button>`;$("out").onclick=()=>{ME=null;try{localStorage.removeItem("chn1-sid")}catch(e){}bar();draw();walkTo(S[CUR].w,false)};return}
+  if(ME){const nk=String((ME.saved&&ME.saved.name)||"").replace(/[<>&"]/g,"");b.innerHTML=(nk?`<span>สวัสดี <b>${nk}</b></span>`:`<span>สวัสดี <b>นิสิต-${String(ME.sid).slice(-4)}</b> <small style="color:#7a5a3a">· ตั้งชื่อเล่นได้ในบท 1</small></span>`)+`<button class="ghost" id="out">เปลี่ยนรหัส</button>`;$("out").onclick=()=>{ME=null;try{localStorage.removeItem("chn1-sid")}catch(e){}bar();draw();walkTo(S[CUR].w,false)};return}
   b.innerHTML=`<b>รหัสนิสิต</b><input id="sid" inputmode="numeric" autocomplete="off" placeholder="เช่น 66010001"><button id="go">ดูด่านของฉัน</button><span class="msg" id="lmsg" hidden></span>`;
   const g=async()=>{const v=$("sid").value.replace(/[^0-9A-Za-z]/g,""),m=$("lmsg");if(v.length<5){m.textContent="กรุณากรอกรหัสนิสิต";m.hidden=false;return}
     $("go").disabled=true;m.hidden=true;
